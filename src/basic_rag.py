@@ -5,6 +5,7 @@
 
 import os
 import glob
+import gradio as gr
 
 from pathlib import Path
 from dotenv import load_dotenv
@@ -247,10 +248,11 @@ def chat(message, history):
 
 
 # Step 20: Test the RAG chat function
+# Step 20: Launch the Gradio chatbot
 
-print("\n--- Testing AI Chat ---")
 
-answer = chat("Who is Harper?", [])
+print("\n--- Starting RAG Chat Interface ---")
 
-print("\nAI Response:")
-print(answer)
+view = gr.ChatInterface(
+    fn=chat
+).launch(inbrowser=True)
