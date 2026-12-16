@@ -3,23 +3,43 @@
 
 # Step 1: Import the libraries we need
 
+import os
 import glob
+
 from pathlib import Path
+from dotenv import load_dotenv
+from openai import OpenAI
 
 
-# Step 2: Create an empty knowledge dictionary
+# Step 2: Load environment variables
+
+load_dotenv()
+
+# Verify that the API key exists without printing it
+if not os.getenv("OPENAI_API_KEY"):
+    raise ValueError(
+        "OPENAI_API_KEY not found. Please check your .env file."
+    )
+
+# Initialize the OpenAI client
+openai = OpenAI()
+
+print("OpenAI client initialized successfully!")
+
+
+# Step 3: Create an empty knowledge dictionary
 
 knowledge = {}
 
 
-# Step 3: Find all employee documents
+# Step 4: Find all employee documents
 
 employee_files = glob.glob("knowledge-base/employees/*")
 
 print("Employee files found:", employee_files)
 
 
-# Step 4: Read each employee document
+# Step 5: Read each employee document
 
 for filename in employee_files:
 
@@ -29,14 +49,14 @@ for filename in employee_files:
         knowledge[name.lower()] = file.read()
 
 
-# Step 5: Find all product documents
+# Step 6: Find all product documents
 
 product_files = glob.glob("knowledge-base/products/*")
 
 print("Product files found:", product_files)
 
 
-# Step 6: Read each product document
+# Step 7: Read each product document
 
 for filename in product_files:
 
@@ -46,7 +66,7 @@ for filename in product_files:
         knowledge[name.lower()] = file.read()
 
 
-# Step 7: Display the loaded knowledge
+# Step 8: Display the loaded knowledge
 
 print("\nAvailable knowledge keys:")
 
@@ -59,7 +79,7 @@ print("\n--- Product Document ---")
 print(knowledge["healthllm"])
 
 
-# Step 8: Basic keyword retrieval
+# Step 9: Basic keyword retrieval
 
 def get_relevant_context_simple(message):
 
@@ -85,7 +105,7 @@ def get_relevant_context_simple(message):
     return relevant_context
 
 
-# Step 9: Pythonic version of keyword retrieval
+# Step 10: Pythonic version of keyword retrieval
 
 def get_relevant_context(message):
 
@@ -106,7 +126,7 @@ def get_relevant_context(message):
     ]
 
 
-# Step 10: Prepare additional context for the AI
+# Step 11: Prepare additional context for the AI
 
 def additional_context(message):
 
@@ -131,7 +151,7 @@ def additional_context(message):
     return result
 
 
-# Step 11: Test basic retrieval
+# Step 12: Test basic retrieval
 
 print("\n--- Testing Employee Retrieval ---")
 
@@ -141,7 +161,7 @@ for document in result:
     print(document)
 
 
-# Step 12: Test retrieval using the Pythonic version
+# Step 13: Test retrieval using the Pythonic version
 
 print("\n--- Testing Pythonic Retrieval ---")
 
@@ -151,7 +171,7 @@ for document in result:
     print(document)
 
 
-# Step 13: Test a question that cannot be matched by document keys
+# Step 14: Test a question that cannot be matched by document keys
 
 print("\n--- Testing Sales Department Search ---")
 
@@ -160,7 +180,7 @@ result = get_relevant_context("Who works in Sales?")
 print(result)
 
 
-# Step 14: Test additional context preparation
+# Step 15: Test additional context preparation
 
 print("\n--- Testing Additional Context: Harper ---")
 
@@ -170,3 +190,29 @@ print(additional_context("Who is Harper?"))
 print("\n--- Testing Additional Context: Sales ---")
 
 print(additional_context("Who works in Sales?"))
+
+
+# Step 16: Define the AI's role and instructions
+
+SYSTEM_PREFIX = """
+You represent Insurellm, the Insurance Tech company.
+You are an expert in answering questions about Insurellm; its employees and its products.
+You are provided with additional context that might be relevant to the user's question.
+Give brief, accurate answers. If you don't know the answer, say so.
+
+Relevant context:
+"""
+
+
+# Step 17: Display the system prompt
+
+print("\n--- System Prompt ---")
+
+print(SYSTEM_PREFIX)
+
+
+# Step 18: Verify the OpenAI client initialization
+
+print("\n--- OpenAI Configuration ---")
+
+print("OpenAI client is ready.")
