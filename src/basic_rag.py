@@ -15,16 +15,20 @@ from openai import OpenAI
 
 load_dotenv()
 
-# Verify that the API key exists without printing it
-if not os.getenv("OPENAI_API_KEY"):
+# Verify that the Groq API key exists
+if not os.getenv("GROQ_API_KEY"):
     raise ValueError(
-        "OPENAI_API_KEY not found. Please check your .env file."
+        "GROQ_API_KEY not found. Please check your .env file."
     )
 
-# Initialize the OpenAI client
-openai = OpenAI()
+# Initialize Groq client using OpenAI-compatible SDK
 
-print("OpenAI client initialized successfully!")
+groq = OpenAI(
+    api_key=os.getenv("GROQ_API_KEY"),
+    base_url="https://api.groq.com/openai/v1"
+)
+
+print("Groq client initialized successfully!")
 
 
 # Step 3: Create an empty knowledge dictionary
@@ -211,8 +215,42 @@ print("\n--- System Prompt ---")
 print(SYSTEM_PREFIX)
 
 
-# Step 18: Verify the OpenAI client initialization
+# Step 18: Verify Groq client initialization
 
-print("\n--- OpenAI Configuration ---")
+print("\n--- Groq Configuration ---")
 
-print("OpenAI client is ready.")
+print("Groq client is ready.")
+
+
+# Step 19: Create the chat function
+
+def chat(message, history):
+
+    # Combine system instructions with retrieved context
+    system_message = SYSTEM_PREFIX + additional_context(message)
+
+    # Construct the conversation messages
+    messages = [
+        {"role": "system", "content": system_message}
+    ] + history + [
+        {"role": "user", "content": message}
+    ]
+
+    # Send the conversation to Groq
+    response = groq.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=messages
+    )
+
+    # Extract and return the AI's response
+    return response.choices[0].message.content
+
+
+# Step 20: Test the RAG chat function
+
+print("\n--- Testing AI Chat ---")
+
+answer = chat("Who is Harper?", [])
+
+print("\nAI Response:")
+print(answer)
