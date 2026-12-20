@@ -42,7 +42,7 @@ groq = OpenAI(
     base_url="https://api.groq.com/openai/v1"
 )
 
-print("Groq client initialized successfully!")
+# print("Groq client initialized successfully!")
 
 
 # Step 3: Create an empty knowledge dictionary
@@ -54,7 +54,7 @@ knowledge = {}
 
 employee_files = glob.glob("knowledge-base/employees/*")
 
-print("Employee files found:", employee_files)
+# print("Employee files found:", employee_files)
 
 
 # Step 5: Read each employee document
@@ -71,7 +71,7 @@ for filename in employee_files:
 
 product_files = glob.glob("knowledge-base/products/*")
 
-print("Product files found:", product_files)
+# print("Product files found:", product_files)
 
 
 # Step 7: Read each product document
@@ -86,15 +86,15 @@ for filename in product_files:
 
 # Step 8: Display the loaded knowledge
 
-print("\nAvailable knowledge keys:")
+# print("\nAvailable knowledge keys:")
 
-print(knowledge.keys())
+# print(knowledge.keys())
 
-print("\n--- Employee Document ---")
-print(knowledge["harper"])
+# print("\n--- Employee Document ---")
+# print(knowledge["harper"])
 
-print("\n--- Product Document ---")
-print(knowledge["healthllm"])
+# print("\n--- Product Document ---")
+# print(knowledge["healthllm"])
 
 
 # Step 9: Basic keyword retrieval
@@ -136,12 +136,12 @@ def get_relevant_context(message):
     return relevant_docs
 
 
-print("\n--- DEBUGGING DANIEL RETRIEVAL ---")
+# print("\n--- DEBUGGING DANIEL RETRIEVAL ---")
 
-print("Is Daniel in knowledge dictionary:", "park" in knowledge)
+# print("Is Daniel in knowledge dictionary:", "park" in knowledge)
 
-print("Retrieved documents:")
-print(get_relevant_context("What was Daniel Park's performance rating in 2023?"))
+# print("Retrieved documents:")
+# print(get_relevant_context("What was Daniel Park's performance rating in 2023?"))
 
 
 # Step 11: Prepare additional context for the AI
@@ -174,7 +174,7 @@ def additional_context(message):
 
 # Step 12: Test basic retrieval
 
-print("\n--- Testing Employee Retrieval ---")
+# print("\n--- Testing Employee Retrieval ---")
 
 result = get_relevant_context_simple("Who is Harper?")
 
@@ -184,7 +184,7 @@ for document in result:
 
 # Step 13: Test retrieval using the Pythonic version
 
-print("\n--- Testing Pythonic Retrieval ---")
+# print("\n--- Testing Pythonic Retrieval ---")
 
 result = get_relevant_context("Who is Harper?")
 
@@ -194,7 +194,7 @@ for document in result:
 
 # Step 14: Test a question that cannot be matched by document keys
 
-print("\n--- Testing Sales Department Search ---")
+# print("\n--- Testing Sales Department Search ---")
 
 result = get_relevant_context("Who works in Sales?")
 
@@ -203,14 +203,14 @@ print(result)
 
 # Step 15: Test additional context preparation
 
-print("\n--- Testing Additional Context: Harper ---")
+# print("\n--- Testing Additional Context: Harper ---")
 
-print(additional_context("Who is Harper?"))
+# print(additional_context("Who is Harper?"))
 
 
-print("\n--- Testing Additional Context: Sales ---")
+# print("\n--- Testing Additional Context: Sales ---")
 
-print(additional_context("Who works in Sales?"))
+# print(additional_context("Who works in Sales?"))
 
 
 # ============================================================
@@ -254,16 +254,16 @@ Relevant context:
 
 # Step 17: Display the system prompt
 
-print("\n--- System Prompt ---")
+# print("\n--- System Prompt ---")
 
-print(SYSTEM_PREFIX)
+# print(SYSTEM_PREFIX)
 
 
 # Step 18: Verify Groq client initialization
 
-print("\n--- Groq Configuration ---")
+# print("\n--- Groq Configuration ---")
 
-print("Groq client is ready.")
+# print("Groq client is ready.")
 
 
 # ============================================================
@@ -277,9 +277,9 @@ knowledge_base_path = "knowledge-base/**/*.md"
 
 files = glob.glob(knowledge_base_path, recursive=True)
 
-print("\n--- Knowledge Base Statistics ---")
+# print("\n--- Knowledge Base Statistics ---")
 
-print(f"Number of files: {len(files)}")
+# print(f"Number of files: {len(files)}")
 
 
 # Combine all Markdown documents into one string
@@ -294,9 +294,9 @@ for file in files:
 
 # Calculate total characters
 
-print(
-    f"Total characters: {len(entire_knowledge_base):,}"
-)
+# print(
+#     f"Total characters: {len(entire_knowledge_base):,}"
+# )
 
 
 # Step 22: Count tokens in the knowledge base
@@ -309,7 +309,7 @@ tokens = encoding.encode(entire_knowledge_base)
 
 token_count = len(tokens)
 
-print(f"Total tokens: {token_count:,}")
+# print(f"Total tokens: {token_count:,}")
 
 
 # ============================================================
@@ -371,7 +371,7 @@ def chat(message, history):
 # ============================================================
 
 
-print("\n--- Testing Automatic Renewal Retrieval ---")
+# print("\n--- Testing Automatic Renewal Retrieval ---")
 
 result = get_relevant_context("is there automatic renewal")
 
@@ -406,28 +406,28 @@ text_splitter = RecursiveCharacterTextSplitter(
 
 chunks = text_splitter.split_documents(documents)
 
-print("\n--- Inspecting First Chunk ---")
-print(chunks[0])
+# print("\n--- Inspecting First Chunk ---")
+# print(chunks[0])
 
-print("\n--- Inspecting Second Chunk ---")
-print(chunks[1])
+# print("\n--- Inspecting Second Chunk ---")
+# print(chunks[1])
 
-print("\n--- Document Chunking ---")
-print(f"Total documents: {len(documents)}")
-print(f"Total chunks: {len(chunks)}")
+# print("\n--- Document Chunking ---")
+# print(f"Total documents: {len(documents)}")
+# print(f"Total chunks: {len(chunks)}")
 
-print("\n--- Inspecting First Document ---")
-print(documents[0])
+# print("\n--- Inspecting First Document ---")
+# print(documents[0])
 
-print("\n--- LangChain Knowledge Base ---")
-print(f"Total documents loaded: {len(documents)}")
+# print("\n--- LangChain Knowledge Base ---")
+# print(f"Total documents loaded: {len(documents)}")
 
 # ============================================================
 # DAY 1 - STEP 20: LAUNCH THE GRADIO CHATBOT
 # ============================================================
 
 
-print("\n--- Starting RAG Chat Interface ---")
+# print("\n--- Starting RAG Chat Interface ---")
 
 view = gr.ChatInterface(
     fn=chat
