@@ -16,6 +16,8 @@ import re
 from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
+from langchain_community.document_loaders import DirectoryLoader, TextLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
 # ============================================================
@@ -378,6 +380,47 @@ print(result)
 if not result:
     print("No relevant documents found.")
 
+
+
+# --- LangChain Document Loading ---
+
+# ============================================================
+# DAY 2 - PART A: DOCUMENT LOADING
+# ============================================================
+
+loader = DirectoryLoader(
+    "knowledge-base",
+    glob="**/*.md",
+    loader_cls=TextLoader,
+    loader_kwargs={"encoding": "utf-8"}
+)
+
+documents = loader.load()
+
+# --- Splitting Documents into Chunks ---
+
+text_splitter = RecursiveCharacterTextSplitter(
+    chunk_size=1000,
+    chunk_overlap=200
+)
+
+chunks = text_splitter.split_documents(documents)
+
+print("\n--- Inspecting First Chunk ---")
+print(chunks[0])
+
+print("\n--- Inspecting Second Chunk ---")
+print(chunks[1])
+
+print("\n--- Document Chunking ---")
+print(f"Total documents: {len(documents)}")
+print(f"Total chunks: {len(chunks)}")
+
+print("\n--- Inspecting First Document ---")
+print(documents[0])
+
+print("\n--- LangChain Knowledge Base ---")
+print(f"Total documents loaded: {len(documents)}")
 
 # ============================================================
 # DAY 1 - STEP 20: LAUNCH THE GRADIO CHATBOT
