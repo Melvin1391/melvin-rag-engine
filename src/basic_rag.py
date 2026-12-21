@@ -1,39 +1,56 @@
 
 # ============================================================
 # DAY 1 - BASIC RAG
-# DAY 2 - PART A: DOCUMENT CHUNKING (IN PROGRESS)
+# DAY 2 - PART A: DOCUMENT CHUNKING
+# DAY 2 - PART B: VECTOR DATABASE
 # ============================================================
-
 
 # Step 1: Import the libraries we need
 
 import os
 import glob
+import re
+import shutil
+
 import gradio as gr
 import tiktoken
-import re
 
 from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
-from langchain_community.document_loaders import DirectoryLoader, TextLoader
+
+from langchain_community.document_loaders import (
+    DirectoryLoader,
+    TextLoader
+)
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_chroma import Chroma
+
+from sklearn.metrics.pairwise import cosine_similarity
+
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+MODEL = "gpt-4.1-nano"
+db_name = "vector_db"
 
 
 # ============================================================
 # DAY 1 - BASIC RAG IMPLEMENTATION
 # ============================================================
 
-
 # Step 2: Load environment variables
 
 load_dotenv()
 
-# Verify that the Groq API key exists
 if not os.getenv("GROQ_API_KEY"):
     raise ValueError(
         "GROQ_API_KEY not found. Please check your .env file."
     )
+
 
 # Initialize Groq client using OpenAI-compatible SDK
 
@@ -41,8 +58,6 @@ groq = OpenAI(
     api_key=os.getenv("GROQ_API_KEY"),
     base_url="https://api.groq.com/openai/v1"
 )
-
-# print("Groq client initialized successfully!")
 
 
 # Step 3: Create an empty knowledge dictionary
@@ -53,8 +68,6 @@ knowledge = {}
 # Step 4: Find all employee documents
 
 employee_files = glob.glob("knowledge-base/employees/*")
-
-# print("Employee files found:", employee_files)
 
 
 # Step 5: Read each employee document
@@ -71,8 +84,6 @@ for filename in employee_files:
 
 product_files = glob.glob("knowledge-base/products/*")
 
-# print("Product files found:", product_files)
-
 
 # Step 7: Read each product document
 
@@ -84,48 +95,31 @@ for filename in product_files:
         knowledge[name.lower()] = file.read()
 
 
-# Step 8: Display the loaded knowledge
-
-# print("\nAvailable knowledge keys:")
-
-# print(knowledge.keys())
-
-# print("\n--- Employee Document ---")
-# print(knowledge["harper"])
-
-# print("\n--- Product Document ---")
-# print(knowledge["healthllm"])
-
-
-# Step 9: Basic keyword retrieval
+# Step 8: Basic keyword retrieval
 
 def get_relevant_context_simple(message):
 
-    # Remove punctuation and special characters
     text = ''.join(
         ch for ch in message
         if ch.isalpha() or ch.isspace()
     )
 
-    # Convert the message into lowercase words
     words = text.lower().split()
 
-    # Store documents that match the user's question
     relevant_context = []
 
-    # Search each word in our knowledge dictionary
     for word in words:
 
         if word in knowledge:
             relevant_context.append(knowledge[word])
 
-    # Return the matching documents
     return relevant_context
 
 
-# Step 10: Pythonic version of keyword retrieval
+# Step 9: Pythonic version of keyword retrieval
 
 def get_relevant_context(message):
+
     words = re.findall(r"[a-z0-9]+", message.lower())
 
     relevant_docs = [
@@ -136,22 +130,12 @@ def get_relevant_context(message):
     return relevant_docs
 
 
-# print("\n--- DEBUGGING DANIEL RETRIEVAL ---")
-
-# print("Is Daniel in knowledge dictionary:", "park" in knowledge)
-
-# print("Retrieved documents:")
-# print(get_relevant_context("What was Daniel Park's performance rating in 2023?"))
-
-
-# Step 11: Prepare additional context for the AI
+# Step 10: Prepare additional context for the AI
 
 def additional_context(message):
 
-    # Retrieve documents relevant to the question
     relevant_context = get_relevant_context(message)
 
-    # Check whether any relevant documents were found
     if not relevant_context:
 
         result = (
@@ -166,59 +150,14 @@ def additional_context(message):
             "to the user's question:\n\n"
         )
 
-        # Combine multiple documents into one string
         result += "\n\n".join(relevant_context)
 
     return result
 
 
-# Step 12: Test basic retrieval
-
-# print("\n--- Testing Employee Retrieval ---")
-
-result = get_relevant_context_simple("Who is Harper?")
-
-for document in result:
-    print(document)
-
-
-# Step 13: Test retrieval using the Pythonic version
-
-# print("\n--- Testing Pythonic Retrieval ---")
-
-result = get_relevant_context("Who is Harper?")
-
-for document in result:
-    print(document)
-
-
-# Step 14: Test a question that cannot be matched by document keys
-
-# print("\n--- Testing Sales Department Search ---")
-
-result = get_relevant_context("Who works in Sales?")
-
-print(result)
-
-
-# Step 15: Test additional context preparation
-
-# print("\n--- Testing Additional Context: Harper ---")
-
-# print(additional_context("Who is Harper?"))
-
-
-# print("\n--- Testing Additional Context: Sales ---")
-
-# print(additional_context("Who works in Sales?"))
-
-
 # ============================================================
 # DAY 1 - SYSTEM PROMPT
 # ============================================================
-
-
-# Step 16: Define the AI's role and instructions
 
 SYSTEM_PREFIX = """
 You represent Insurellm, the Insurance Tech company.
@@ -252,79 +191,15 @@ Relevant context:
 """
 
 
-# Step 17: Display the system prompt
-
-# print("\n--- System Prompt ---")
-
-# print(SYSTEM_PREFIX)
-
-
-# Step 18: Verify Groq client initialization
-
-# print("\n--- Groq Configuration ---")
-
-# print("Groq client is ready.")
-
-
-# ============================================================
-# DAY 2 - PART A: DOCUMENT CHUNKING
-# ============================================================
-
-
-# Step 21: Measure the knowledge base
-
-knowledge_base_path = "knowledge-base/**/*.md"
-
-files = glob.glob(knowledge_base_path, recursive=True)
-
-# print("\n--- Knowledge Base Statistics ---")
-
-# print(f"Number of files: {len(files)}")
-
-
-# Combine all Markdown documents into one string
-
-entire_knowledge_base = ""
-
-for file in files:
-
-    with open(file, "r", encoding="utf-8") as f:
-        entire_knowledge_base += f.read() + "\n\n"
-
-
-# Calculate total characters
-
-# print(
-#     f"Total characters: {len(entire_knowledge_base):,}"
-# )
-
-
-# Step 22: Count tokens in the knowledge base
-
-MODEL = "gpt-4.1-nano"
-
-encoding = tiktoken.encoding_for_model(MODEL)
-
-tokens = encoding.encode(entire_knowledge_base)
-
-token_count = len(tokens)
-
-# print(f"Total tokens: {token_count:,}")
-
-
 # ============================================================
 # DAY 1 - CHAT FUNCTION
 # ============================================================
 
-
-# Step 19: Create the chat function
-
 def chat(message, history):
 
-    # Retrieve relevant documents
+    # Retrieve relevant documents using keyword retrieval
     relevant_context = get_relevant_context(message)
 
-    # Check whether any relevant documents were found
     if not relevant_context:
 
         return (
@@ -332,10 +207,8 @@ def chat(message, history):
             "in the Insurellm knowledge base."
         )
 
-    # Combine retrieved documents into one context string
     context = "\n\n".join(relevant_context)
 
-    # Combine system instructions with retrieved context
     system_message = SYSTEM_PREFIX + context
 
     # Convert Gradio history into API-compatible messages
@@ -343,46 +216,24 @@ def chat(message, history):
 
     for item in history:
 
-        # Keep only role and content
         formatted_history.append({
             "role": item["role"],
             "content": item["content"]
         })
 
-    # Construct the conversation messages
     messages = [
         {"role": "system", "content": system_message}
     ] + formatted_history + [
         {"role": "user", "content": message}
     ]
 
-    # Send the conversation to Groq
     response = groq.chat.completions.create(
         model="openai/gpt-oss-120b",
         messages=messages
     )
 
-    # Extract and return the AI's response
     return response.choices[0].message.content
 
-
-# ============================================================
-# TEST AUTOMATIC RENEWAL RETRIEVAL
-# ============================================================
-
-
-# print("\n--- Testing Automatic Renewal Retrieval ---")
-
-result = get_relevant_context("is there automatic renewal")
-
-print(result)
-
-if not result:
-    print("No relevant documents found.")
-
-
-
-# --- LangChain Document Loading ---
 
 # ============================================================
 # DAY 2 - PART A: DOCUMENT LOADING
@@ -397,7 +248,41 @@ loader = DirectoryLoader(
 
 documents = loader.load()
 
-# --- Splitting Documents into Chunks ---
+print("\n--- Document Loading ---")
+print(f"Total documents loaded: {len(documents)}")
+
+
+# ============================================================
+# DAY 2 - PART A: KNOWLEDGE BASE STATISTICS
+# ============================================================
+
+knowledge_base_path = "knowledge-base/**/*.md"
+
+files = glob.glob(knowledge_base_path, recursive=True)
+
+entire_knowledge_base = ""
+
+for file in files:
+
+    with open(file, "r", encoding="utf-8") as f:
+        entire_knowledge_base += f.read() + "\n\n"
+
+
+encoding = tiktoken.encoding_for_model(MODEL)
+
+tokens = encoding.encode(entire_knowledge_base)
+
+token_count = len(tokens)
+
+print("\n--- Knowledge Base Statistics ---")
+print(f"Number of files: {len(files)}")
+print(f"Total characters: {len(entire_knowledge_base):,}")
+print(f"Total tokens: {token_count:,}")
+
+
+# ============================================================
+# DAY 2 - PART A: DOCUMENT CHUNKING
+# ============================================================
 
 text_splitter = RecursiveCharacterTextSplitter(
     chunk_size=1000,
@@ -406,28 +291,99 @@ text_splitter = RecursiveCharacterTextSplitter(
 
 chunks = text_splitter.split_documents(documents)
 
-# print("\n--- Inspecting First Chunk ---")
-# print(chunks[0])
+print("\n--- Document Chunking ---")
+print(f"Total documents: {len(documents)}")
+print(f"Total chunks: {len(chunks)}")
 
-# print("\n--- Inspecting Second Chunk ---")
-# print(chunks[1])
 
-# print("\n--- Document Chunking ---")
-# print(f"Total documents: {len(documents)}")
-# print(f"Total chunks: {len(chunks)}")
+# ============================================================
+# DAY 2 - PART B: EMBEDDINGS
+# ============================================================
 
-# print("\n--- Inspecting First Document ---")
-# print(documents[0])
+embeddings = HuggingFaceEmbeddings(
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
+)
 
-# print("\n--- LangChain Knowledge Base ---")
-# print(f"Total documents loaded: {len(documents)}")
+
+# Test embedding generation
+
+sample_text = chunks[0].page_content
+
+vector = embeddings.embed_query(sample_text)
+
+print("\n--- Embedding Test ---")
+print(f"Vector type: {type(vector)}")
+print(f"Vector dimensions: {len(vector)}")
+print(f"First 10 values: {vector[:10]}")
+
+
+# Test semantic similarity
+
+text1 = "The employee received a salary increase."
+text2 = "The worker's compensation was raised."
+
+vector1 = embeddings.embed_query(text1)
+vector2 = embeddings.embed_query(text2)
+
+similarity = cosine_similarity(
+    [vector1],
+    [vector2]
+)[0][0]
+
+print("\n--- Semantic Similarity Test ---")
+print(f"Similarity score: {similarity}")
+
+
+# ============================================================
+# DAY 2 - PART B: CHROMA VECTOR DATABASE
+# ============================================================
+
+print("\n--- Initializing Chroma Vector Database ---")
+
+# Remove the old database if it already exists.
+# This ensures we don't insert duplicate chunks on every run.
+
+if os.path.exists(db_name):
+    shutil.rmtree(db_name)
+
+# Create a new Chroma database from our chunks.
+
+db = Chroma.from_documents(
+    documents=chunks,
+    embedding=embeddings,
+    persist_directory=db_name
+)
+
+print("Chroma vector database created successfully!")
+
+print("\n--- Inspecting First Stored Record ---")
+
+result = db.get(
+    limit=1,
+    include=["documents", "metadatas", "embeddings"]
+)
+
+print("Document:", result["documents"][0])
+print("Metadata:", result["metadatas"][0])
+print("Embedding dimensions:", len(result["embeddings"][0]))
+
+
+# ============================================================
+# DAY 2 - PART B: INSPECT VECTOR DATABASE
+# ============================================================
+
+print("\n--- Vector Database Statistics ---")
+
+collection_count = db._collection.count()
+
+print(f"Total vectors stored: {collection_count}")
+
 
 # ============================================================
 # DAY 1 - STEP 20: LAUNCH THE GRADIO CHATBOT
 # ============================================================
 
-
-# print("\n--- Starting RAG Chat Interface ---")
+print("\n--- Starting RAG Chat Interface ---")
 
 view = gr.ChatInterface(
     fn=chat
