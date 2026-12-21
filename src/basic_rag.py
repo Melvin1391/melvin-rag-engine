@@ -3,9 +3,13 @@
 # DAY 1 - BASIC RAG
 # DAY 2 - PART A: DOCUMENT CHUNKING
 # DAY 2 - PART B: VECTOR DATABASE
+# DAY 2 - PART C: SEMANTIC RETRIEVAL
 # ============================================================
 
-# Step 1: Import the libraries we need
+
+# ============================================================
+# STEP 1: IMPORT LIBRARIES
+# ============================================================
 
 import os
 import glob
@@ -23,6 +27,7 @@ from langchain_community.document_loaders import (
     DirectoryLoader,
     TextLoader
 )
+
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
@@ -37,12 +42,17 @@ from sklearn.metrics.pairwise import cosine_similarity
 MODEL = "gpt-4.1-nano"
 db_name = "vector_db"
 
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+
+RETRIEVAL_K = 4
+
 
 # ============================================================
 # DAY 1 - BASIC RAG IMPLEMENTATION
 # ============================================================
 
-# Step 2: Load environment variables
+
+# STEP 2: LOAD ENVIRONMENT VARIABLES
 
 load_dotenv()
 
@@ -60,17 +70,22 @@ groq = OpenAI(
 )
 
 
-# Step 3: Create an empty knowledge dictionary
+# ============================================================
+# DAY 1 - KEYWORD RETRIEVAL (ORIGINAL IMPLEMENTATION)
+# ============================================================
+
+# Retained for learning and comparison.
+# The chatbot will use ChromaDB instead.
 
 knowledge = {}
 
 
-# Step 4: Find all employee documents
+# Find employee documents
 
 employee_files = glob.glob("knowledge-base/employees/*")
 
 
-# Step 5: Read each employee document
+# Read employee documents
 
 for filename in employee_files:
 
@@ -80,12 +95,12 @@ for filename in employee_files:
         knowledge[name.lower()] = file.read()
 
 
-# Step 6: Find all product documents
+# Find product documents
 
 product_files = glob.glob("knowledge-base/products/*")
 
 
-# Step 7: Read each product document
+# Read product documents
 
 for filename in product_files:
 
@@ -95,7 +110,7 @@ for filename in product_files:
         knowledge[name.lower()] = file.read()
 
 
-# Step 8: Basic keyword retrieval
+# Original basic keyword retrieval
 
 def get_relevant_context_simple(message):
 
@@ -116,7 +131,7 @@ def get_relevant_context_simple(message):
     return relevant_context
 
 
-# Step 9: Pythonic version of keyword retrieval
+# Original Pythonic keyword retrieval
 
 def get_relevant_context(message):
 
@@ -130,114 +145,11 @@ def get_relevant_context(message):
     return relevant_docs
 
 
-# Step 10: Prepare additional context for the AI
-
-def additional_context(message):
-
-    relevant_context = get_relevant_context(message)
-
-    if not relevant_context:
-
-        result = (
-            "There is no additional context relevant "
-            "to the user's question."
-        )
-
-    else:
-
-        result = (
-            "The following additional context might be relevant "
-            "to the user's question:\n\n"
-        )
-
-        result += "\n\n".join(relevant_context)
-
-    return result
-
-
-# ============================================================
-# DAY 1 - SYSTEM PROMPT
-# ============================================================
-
-SYSTEM_PREFIX = """
-You represent Insurellm, the Insurance Tech company.
-
-You are an expert in answering questions about Insurellm,
-its employees and its products.
-
-You will receive additional context retrieved from the
-Insurellm knowledge base.
-
-Follow these rules strictly:
-
-1. Answer questions using ONLY the information provided
-   in the additional context.
-
-2. Never invent, assume or fabricate information.
-
-3. If the context does not contain the answer, explicitly say:
-
-   "I couldn't find this information in the
-   Insurellm knowledge base."
-
-4. Do not use your pretrained knowledge to fill missing information.
-
-5. If the retrieved context is unrelated to the question,
-   do not use it to formulate an answer.
-
-6. Give brief and accurate answers.
-
-Relevant context:
-"""
-
-
-# ============================================================
-# DAY 1 - CHAT FUNCTION
-# ============================================================
-
-def chat(message, history):
-
-    # Retrieve relevant documents using keyword retrieval
-    relevant_context = get_relevant_context(message)
-
-    if not relevant_context:
-
-        return (
-            "I couldn't find this information "
-            "in the Insurellm knowledge base."
-        )
-
-    context = "\n\n".join(relevant_context)
-
-    system_message = SYSTEM_PREFIX + context
-
-    # Convert Gradio history into API-compatible messages
-    formatted_history = []
-
-    for item in history:
-
-        formatted_history.append({
-            "role": item["role"],
-            "content": item["content"]
-        })
-
-    messages = [
-        {"role": "system", "content": system_message}
-    ] + formatted_history + [
-        {"role": "user", "content": message}
-    ]
-
-    response = groq.chat.completions.create(
-        model="openai/gpt-oss-120b",
-        messages=messages
-    )
-
-    return response.choices[0].message.content
-
-
 # ============================================================
 # DAY 2 - PART A: DOCUMENT LOADING
 # ============================================================
+
+print("\n--- Document Loading ---")
 
 loader = DirectoryLoader(
     "knowledge-base",
@@ -248,7 +160,6 @@ loader = DirectoryLoader(
 
 documents = loader.load()
 
-print("\n--- Document Loading ---")
 print(f"Total documents loaded: {len(documents)}")
 
 
@@ -258,7 +169,10 @@ print(f"Total documents loaded: {len(documents)}")
 
 knowledge_base_path = "knowledge-base/**/*.md"
 
-files = glob.glob(knowledge_base_path, recursive=True)
+files = glob.glob(
+    knowledge_base_path,
+    recursive=True
+)
 
 entire_knowledge_base = ""
 
@@ -301,7 +215,7 @@ print(f"Total chunks: {len(chunks)}")
 # ============================================================
 
 embeddings = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2"
+    model_name=EMBEDDING_MODEL
 )
 
 
@@ -340,13 +254,14 @@ print(f"Similarity score: {similarity}")
 
 print("\n--- Initializing Chroma Vector Database ---")
 
-# Remove the old database if it already exists.
-# This ensures we don't insert duplicate chunks on every run.
+# Remove the previous database before rebuilding.
+# This prevents duplicate records when running the script again.
 
 if os.path.exists(db_name):
     shutil.rmtree(db_name)
 
-# Create a new Chroma database from our chunks.
+
+# Create the vector database from all chunks
 
 db = Chroma.from_documents(
     documents=chunks,
@@ -355,6 +270,11 @@ db = Chroma.from_documents(
 )
 
 print("Chroma vector database created successfully!")
+
+
+# ============================================================
+# DAY 2 - PART B: INSPECT VECTOR DATABASE
+# ============================================================
 
 print("\n--- Inspecting First Stored Record ---")
 
@@ -368,19 +288,168 @@ print("Metadata:", result["metadatas"][0])
 print("Embedding dimensions:", len(result["embeddings"][0]))
 
 
-# ============================================================
-# DAY 2 - PART B: INSPECT VECTOR DATABASE
-# ============================================================
-
-print("\n--- Vector Database Statistics ---")
-
 collection_count = db._collection.count()
 
+print("\n--- Vector Database Statistics ---")
 print(f"Total vectors stored: {collection_count}")
 
 
 # ============================================================
-# DAY 1 - STEP 20: LAUNCH THE GRADIO CHATBOT
+# DAY 2 - PART C: SEMANTIC RETRIEVAL
+# ============================================================
+
+def get_relevant_context_vector(message, k=RETRIEVAL_K):
+
+    # Search ChromaDB for the most relevant chunks
+
+    relevant_docs = db.similarity_search(
+        query=message,
+        k=k
+    )
+
+    return relevant_docs
+
+
+# ============================================================
+# TEST SEMANTIC RETRIEVAL
+# ============================================================
+
+print("\n--- Testing Semantic Retrieval ---")
+
+test_query = "What are the payment terms of Apex Reinsurance?"
+
+retrieved_docs = get_relevant_context_vector(test_query)
+
+for index, doc in enumerate(retrieved_docs, start=1):
+
+    print(f"\nRetrieved Chunk {index}:")
+    print(f"Source: {doc.metadata.get('source', 'Unknown')}")
+    print(doc.page_content)
+
+
+# ============================================================
+# DAY 1 - SYSTEM PROMPT
+# ============================================================
+
+SYSTEM_PREFIX = """
+You represent Insurellm, the Insurance Tech company.
+
+You are an expert in answering questions about Insurellm,
+its employees, products, company information and contracts.
+
+You will receive context retrieved from the Insurellm
+knowledge base.
+
+Follow these rules strictly:
+
+1. Answer questions using ONLY the retrieved context.
+
+2. Never invent, assume or fabricate information.
+
+3. If the retrieved context does not contain the answer,
+   explicitly say:
+
+   "I couldn't find this information in the
+   Insurellm knowledge base."
+
+4. Do not use your pretrained knowledge to fill missing information.
+
+5. If multiple documents contain conflicting information,
+   explain the conflict and identify the relevant sources.
+
+6. Give brief and accurate answers.
+
+7. Pay attention to the document source when answering questions
+   about specific employees, products or clients.
+
+Retrieved context:
+"""
+
+
+# ============================================================
+# DAY 2 - CONNECT SEMANTIC RETRIEVAL TO CHAT
+# ============================================================
+
+def chat(message, history):
+
+    # Retrieve relevant chunks from ChromaDB
+
+    relevant_docs = get_relevant_context_vector(message)
+
+    # Check whether any documents were retrieved
+
+    if not relevant_docs:
+
+        return (
+            "I couldn't find this information "
+            "in the Insurellm knowledge base."
+        )
+
+    # Build context with source information
+
+    context_parts = []
+
+    for index, doc in enumerate(relevant_docs, start=1):
+
+        source = doc.metadata.get(
+            "source",
+            "Unknown source"
+        )
+
+        context_parts.append(
+            f"""
+            Source {index}: {source}
+
+            Content:
+            {doc.page_content}
+            """
+        )
+
+    context = "\n\n".join(context_parts)
+
+    # Combine system instructions with retrieved context
+
+    system_message = SYSTEM_PREFIX + context
+
+    # Convert Gradio history into API-compatible messages
+
+    formatted_history = []
+
+    for item in history:
+
+        if item.get("role") in ["user", "assistant"]:
+
+            formatted_history.append({
+                "role": item["role"],
+                "content": item["content"]
+            })
+
+    # Construct conversation messages
+
+    messages = [
+        {
+            "role": "system",
+            "content": system_message
+        }
+    ] + formatted_history + [
+        {
+            "role": "user",
+            "content": message
+        }
+    ]
+
+    # Send the conversation to Groq
+
+    response = groq.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=messages
+    )
+
+    return response.choices[0].message.content
+
+
+# ============================================================
+# DAY 2 - STEP: LAUNCH THE GRADIO CHATBOT
 # ============================================================
 
 print("\n--- Starting RAG Chat Interface ---")
